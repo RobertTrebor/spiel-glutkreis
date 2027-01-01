@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#140a08">
+<title>Glutkreis</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #140a08; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+let W, H, R, cx, cy;
+function resize() {
+  const d = window.devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  g.setTransform(d, 0, 0, d, 0, 0);
+  R = Math.min(W, H) * 0.36; cx = W / 2; cy = H / 2;
+}
+addEventListener('resize', resize); resize();
+
+const TAU = Math.PI * 2;
+const HIT = 0.16;               // Trefferbreite in Radiant
+let state = 'start', angle, dir, speed, score, ember, frost, trail;
+let best = +(localStorage.getItem('glutkreis-best') || 0);
+
+function dist(a, b) { let d = Math.abs(a - b) % TAU; return d > Math.PI ? TAU - d : d; }
+function freeAngle(minGap) {
+  for (let i = 0; i < 50; i++) {
+    const a = Math.random() * TAU;
+    if (dist(a, angle) > minGap && frost.every(f => dist(a, f.a) > 0.45) &&
+        (ember === null || dist(a, ember) > 0.45)) return a;
+  }
+  return (angle + Math.PI) % TAU;
+}
+function start() {
+  angle = -Math.PI / 2; dir = 1; speed = 1.6; score = 0; frost = []; trail = [];
+  ember = null; ember = freeAngle(1.2);
+  state = 'play';
+}
+function collect() {
+  score++; speed = Math.min(4.2, speed + 0.07);
+  if (navigator.vibrate) navigator.vibrate(15);
+  ember = freeAngle(1.0);
+  if (score % 3 === 0 && frost.length < 5) frost.push({ a: 0, t: 0 });
+  // Frostfelder wandern nach jedem Treffer an neue Stellen und brauchen 1 s zum Gefrieren
+  for (const f of frost) { f.a = -99; }
+  for (const f of frost) { f.a = freeAngle(1.0); f.t = 0; }
+}
+function over() {
+  state = 'over';
+  if (score > best) { best = score; localStorage.setItem('glutkreis-best', best); }
+  if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (state === 'play') dir = -dir; else start();
+});
+
+function P(a, r = R) { return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }
+function glow(x, y, r, color) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, color); gr.addColorStop(1, 'transparent');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state === 'play') {
+    angle = (angle + dir * speed * dt + TAU) % TAU;
+    trail.push(angle); if (trail.length > 14) trail.shift();
+    for (const f of frost) f.t += dt;
+    if (dist(angle, ember) < HIT) collect();
+    if (frost.some(f => f.t > 1 && dist(angle, f.a) < HIT)) over();
+  }
+  g.fillStyle = '#140a08'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#4a2a20'; g.lineWidth = 6;
+  g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd9a0';
+  if (state !== 'start') {
+    for (const f of frost) {
+      const [x, y] = P(f.a), k = Math.min(1, f.t);
+      g.globalAlpha = 0.3 + 0.7 * k; glow(x, y, 14 + 12 * k, '#8fe4ff'); g.globalAlpha = 1;
+      if (k >= 1) { g.fillStyle = '#e8fbff'; g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill(); }
+    }
+    const [ex, ey] = P(ember), pulse = 1 + 0.2 * Math.sin(now / 150);
+    glow(ex, ey, 26 * pulse, '#ff8a2a');
+    trail.forEach((a, i) => { const [x, y] = P(a); g.globalAlpha = i / trail.length * 0.5; glow(x, y, 12, '#ffcf70'); });
+    g.globalAlpha = 1;
+    const [px, py] = P(angle); glow(px, py, 22, '#fff2c0');
+    g.fillStyle = '#ffd9a0';
+    g.font = `bold ${R * 0.55}px sans-serif`; g.fillText(score, cx, cy);
+  }
+  g.fillStyle = '#ffd9a0';
+  if (state === 'start') {
+    g.font = `bold ${R * 0.3}px sans-serif`; g.fillText('Glutkreis', cx, cy - R * 0.12);
+    g.font = `${R * 0.11}px sans-serif`; g.fillText('Tippen = Richtung wechseln', cx, cy + R * 0.15);
+    g.fillText('Glut sammeln, Frost meiden', cx, cy + R * 0.3);
+  } else if (state === 'over') {
+    g.font = `${R * 0.12}px sans-serif`;
+    g.fillText('Erloschen – tippen für neuen Versuch', cx, cy + R + 40);
+    g.fillText('Rekord: ' + best, cx, cy + R * 0.42);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
