@@ -8,7 +8,8 @@ Ein Funke kreist unaufhörlich auf einem Ring. **Ein Tipp irgendwo auf den Bilds
 
 - Orange **Glut** einsammeln gibt einen Punkt und macht den Funken schneller.
 - Alle drei Punkte entsteht ein weiteres blaues **Frostfeld** (höchstens fünf). Berührt der Funke gefrorenen Frost, erlischt er.
-- Nach jedem Treffer wandern die Frostfelder an neue Stellen und brauchen eine Sekunde zum Gefrieren – in dieser Zeit sind sie harmlos. So bleibt jede Runde fair, aber nie vorhersehbar.
+- Nach jedem Treffer wandern die Frostfelder an neue Stellen und brauchen eine Sekunde zum Gefrieren.
+- Frost **pulsiert**: Er ist 1,6 Sekunden gefroren und taut dann für 0,9 Sekunden auf. Getauter Frost ist blass und harmlos – im richtigen Moment kommt man hindurch, man ist also nie eingesperrt.
 
 Eine Runde dauert 20–60 Sekunden: ideal für zwischendurch.
 

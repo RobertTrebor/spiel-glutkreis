@@ -38,6 +38,14 @@ function freeAngle(minGap) {
   }
   return (angle + Math.PI) % TAU;
 }
+// Frost pulsiert: 1 s Gefrieren, dann abwechselnd 1,6 s gefroren und 0,9 s getaut.
+// In der Tauphase kann der Funke gefahrlos hindurch – so ist jede Glut erreichbar.
+const FROZEN = 1.6, THAWED = 0.9;
+function frostLevel(f) {                 // 1 = gefroren (tödlich), <1 = harmlos, wächst bis zum Gefrieren
+  if (f.t < 1) return Math.max(0, f.t);
+  const p = (f.t - 1) % (FROZEN + THAWED);
+  return p < FROZEN ? 1 : (p - FROZEN) / THAWED;
+}
 function start() {
   angle = -Math.PI / 2; dir = 1; speed = 1.6; score = 0; frost = []; trail = [];
   ember = null; ember = freeAngle(1.2);
@@ -50,7 +58,7 @@ function collect() {
   if (score % 3 === 0 && frost.length < 5) frost.push({ a: 0, t: 0 });
   // Frostfelder wandern nach jedem Treffer an neue Stellen und brauchen 1 s zum Gefrieren
   for (const f of frost) { f.a = -99; }
-  for (const f of frost) { f.a = freeAngle(1.0); f.t = 0; }
+  frost.forEach((f, i) => { f.a = freeAngle(1.0); f.t = -i * 0.35; });   // versetzt, damit nie alle gleichzeitig zu sind
 }
 function over() {
   state = 'over';
@@ -76,7 +84,7 @@ function frame(now) {
     trail.push(angle); if (trail.length > 14) trail.shift();
     for (const f of frost) f.t += dt;
     if (dist(angle, ember) < HIT) collect();
-    if (frost.some(f => f.t > 1 && dist(angle, f.a) < HIT)) over();
+    if (frost.some(f => frostLevel(f) >= 1 && dist(angle, f.a) < HIT)) over();
   }
   g.fillStyle = '#140a08'; g.fillRect(0, 0, W, H);
   g.strokeStyle = '#4a2a20'; g.lineWidth = 6;
@@ -84,8 +92,8 @@ function frame(now) {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd9a0';
   if (state !== 'start') {
     for (const f of frost) {
-      const [x, y] = P(f.a), k = Math.min(1, f.t);
-      g.globalAlpha = 0.3 + 0.7 * k; glow(x, y, 14 + 12 * k, '#8fe4ff'); g.globalAlpha = 1;
+      const [x, y] = P(f.a), k = frostLevel(f);
+      g.globalAlpha = k >= 1 ? 1 : 0.2 + 0.4 * k; glow(x, y, 14 + 12 * k, '#8fe4ff'); g.globalAlpha = 1;
       if (k >= 1) { g.fillStyle = '#e8fbff'; g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill(); }
     }
     const [ex, ey] = P(ember), pulse = 1 + 0.2 * Math.sin(now / 150);
